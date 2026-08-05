@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Real-Time Object Detection Studio | YOLOv8 & OpenCV</title>
+    <!-- Google Fonts & Font Awesome Icons -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Top Header Navigation -->
+        <header class="app-header">
+            <div class="logo">
+                <i class="fa-solid fa-crosshairs logo-icon"></i>
+                <div>
+                    <h1>VisionPulse AI</h1>
+                    <p class="subtitle">Real-Time YOLOv8 Object Detection Engine</p>
+                </div>
+            </div>
+            <div class="header-badges">
+                <span class="badge badge-pulse"><i class="fa-solid fa-circle"></i> Live Stream</span>
+                <span class="badge badge-gpu" id="modelBadge">YOLOv8n</span>
+            </div>
+        </header>
+
+        <!-- Main Dashboard Content -->
+        <main class="dashboard-grid">
+            <!-- Left Side: Video Viewport -->
+            <section class="video-section">
+                <div class="video-card">
+                    <div class="video-header">
+                        <span class="video-title"><i class="fa-solid fa-video"></i> Live Stream Preview</span>
+                        <span class="fps-badge" id="fpsDisplay"><i class="fa-solid fa-gauge-high"></i> FPS: --</span>
+                    </div>
+                    <div class="video-viewport">
+                        <img src="{{ url_for('video_feed') }}" alt="Real-Time Video Feed" id="videoFeed">
+                    </div>
+                    <div class="video-controls">
+                        <button id="btnPause" class="btn btn-secondary">
+                            <i class="fa-solid fa-pause"></i> Pause Feed
+                        </button>
+                        <button id="btnSnapshot" class="btn btn-primary">
+                            <i class="fa-solid fa-camera"></i> Save Snapshot
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Side: Interactive Controls & Metrics -->
+            <section class="controls-section">
+                <!-- Control Panel Card -->
+                <div class="card control-card">
+                    <h2><i class="fa-solid fa-sliders"></i> Model & Object Settings</h2>
+
+                    <div class="control-group">
+                        <label for="modelSelect"><i class="fa-solid fa-brain"></i> Model Precision Architecture</label>
+                        <select id="modelSelect" class="form-select">
+                            <option value="yolov8n.pt">YOLOv8 Nano (Ultra Fast, ~6MB)</option>
+                            <option value="yolov8s.pt" selected>YOLOv8 Small (Balanced, ~22MB)</option>
+                            <option value="yolov8m.pt">YOLOv8 Medium (High Accuracy, ~50MB)</option>
+                            <option value="yolov8l.pt">YOLOv8 Large (Very High Accuracy, ~84MB)</option>
+                            <option value="yolov8x.pt">YOLOv8 Extra-Large (Maximum Precision, ~136MB)</option>
+                            <option value="weights/best.pt">🎯 Custom Fine-Tuned Model (weights/best.pt)</option>
+                        </select>
+                        <p class="help-text">Select <b>YOLOv8 Large / Extra-Large</b> or train your own custom model for maximum accuracy.</p>
+                    </div>
+
+                    <div class="control-group dual-group">
+                        <div>
+                            <label for="resSelect"><i class="fa-solid fa-expand"></i> Inference Res</label>
+                            <select id="resSelect" class="form-select">
+                                <option value="640" selected>640px (Standard)</option>
+                                <option value="800">800px (HD High Precision)</option>
+                            </select>
+                        </div>
+                        <div class="checkbox-container">
+                            <label for="ttaCheck" class="checkbox-label">
+                                <input type="checkbox" id="ttaCheck">
+                                <span><i class="fa-solid fa-wand-magic-sparkles"></i> Test-Time Augmentation (TTA)</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="control-group">
+                        <label><i class="fa-solid fa-layer-group"></i> Detection Scope & Filtering Mode</label>
+                        <div class="filter-pills">
+                            <button type="button" class="pill pill-active" data-filter="all">⚡ All 80 Objects (Full Coverage)</button>
+                            <button type="button" class="pill" data-filter="desk">📦 Everyday Desk Objects</button>
+                            <button type="button" class="pill" data-filter="person">👤 Person & Pets</button>
+                            <button type="button" class="pill" data-filter="vehicles">🚗 Vehicles & Traffic</button>
+                        </div>
+                    </div>
+
+                    <div class="control-group">
+                        <label for="excludeInput"><i class="fa-solid fa-ban"></i> Exclude / Ignore Objects (Comma Separated)</label>
+                        <input type="text" id="excludeInput" class="form-input" placeholder="e.g. toothbrush, scissors (Optional blacklist)">
+                        <p class="help-text">Objects entered here will be hidden in real time.</p>
+                    </div>
+
+                    <div class="control-group">
+                        <div class="slider-header">
+                            <label for="confSlider"><i class="fa-solid fa-shield-halved"></i> Confidence Threshold</label>
+                            <span class="slider-value" id="confVal">20%</span>
+                        </div>
+                        <input type="range" id="confSlider" min="0.05" max="0.80" step="0.05" value="0.20">
+                    </div>
+
+                    <div class="control-group">
+                        <div class="slider-header">
+                            <label for="iouSlider"><i class="fa-solid fa-vector-square"></i> NMS IoU Threshold</label>
+                            <span class="slider-value" id="iouVal">45%</span>
+                        </div>
+                        <input type="range" id="iouSlider" min="0.10" max="0.90" step="0.05" value="0.45">
+                    </div>
+                </div>
+
+                <!-- Detection Telemetry Card -->
+                <div class="card detections-card">
+                    <div class="telemetry-header">
+                        <h2><i class="fa-solid fa-list-check"></i> Live Detections</h2>
+                        <span class="count-badge" id="detCount">0 Objects</span>
+                    </div>
+                    <div class="detections-list" id="detectionsList">
+                        <div class="empty-state">No objects currently detected</div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Interactive JavaScript -->
+    <script>
+        const confSlider = document.getElementById('confSlider');
+        const confVal = document.getElementById('confVal');
+        const iouSlider = document.getElementById('iouSlider');
+        const iouVal = document.getElementById('iouVal');
+        const modelSelect = document.getElementById('modelSelect');
+        const resSelect = document.getElementById('resSelect');
+        const ttaCheck = document.getElementById('ttaCheck');
+        const modelBadge = document.getElementById('modelBadge');
+        const btnPause = document.getElementById('btnPause');
+        const btnSnapshot = document.getElementById('btnSnapshot');
+        const fpsDisplay = document.getElementById('fpsDisplay');
+        const detCount = document.getElementById('detCount');
+        const detectionsList = document.getElementById('detectionsList');
+        const filterPills = document.querySelectorAll('.pill');
+        const excludeInput = document.getElementById('excludeInput');
+
+        let isPaused = false;
+        let selectedFilterClasses = [];
+
+        const classPresets = {
+            all: [],
+            desk: ['bottle', 'book', 'laptop', 'cell phone', 'cup', 'mouse', 'keyboard', 'scissors', 'chair'],
+            person: ['person', 'cat', 'dog', 'teddy bear', 'bird'],
+            vehicles: ['car', 'bicycle', 'motorcycle', 'bus', 'train', 'truck', 'traffic light', 'stop sign']
+        };
+
+        filterPills.forEach(pill => {
+            pill.addEventListener('click', (e) => {
+                filterPills.forEach(p => p.classList.remove('pill-active'));
+                e.target.classList.add('pill-active');
+                const presetKey = e.target.getAttribute('data-filter');
+                selectedFilterClasses = classPresets[presetKey] || [];
+                updateSettings();
+            });
+        });
+
+        excludeInput.addEventListener('input', () => updateSettings());
+        resSelect.addEventListener('change', () => updateSettings());
+        ttaCheck.addEventListener('change', () => updateSettings());
+
+        confSlider.addEventListener('input', (e) => {
+            confVal.textContent = Math.round(e.target.value * 100) + '%';
+            updateSettings();
+        });
+
+        iouSlider.addEventListener('input', (e) => {
+            iouVal.textContent = Math.round(e.target.value * 100) + '%';
+            updateSettings();
+        });
+
+        modelSelect.addEventListener('change', (e) => {
+            const val = e.target.value;
+            modelBadge.textContent = val.includes('best.pt') ? 'CUSTOM' : val.replace('.pt', '').toUpperCase();
+            updateSettings();
+        });
+
+        btnPause.addEventListener('click', () => {
+            isPaused = !isPaused;
+            btnPause.innerHTML = isPaused 
+                ? '<i class="fa-solid fa-play"></i> Resume Feed' 
+                : '<i class="fa-solid fa-pause"></i> Pause Feed';
+            updateSettings();
+        });
+
+        btnSnapshot.addEventListener('click', async () => {
+            btnSnapshot.disabled = true;
+            try {
+                const res = await fetch('/api/snapshot', { method: 'POST' });
+                const data = await res.json();
+                alert(data.status === 'saved' ? 'Snapshot saved to: ' + data.path : 'Failed to save snapshot');
+            } catch (err) {
+                console.error(err);
+            } finally {
+                btnSnapshot.disabled = false;
+            }
+        });
+
+        async function updateSettings() {
+            const excludeList = excludeInput.value
+                .split(',')
+                .map(s => s.trim().toLowerCase())
+                .filter(s => s.length > 0);
+
+            try {
+                await fetch('/api/update_settings', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        conf_threshold: parseFloat(confSlider.value),
+                        iou_threshold: parseFloat(iouSlider.value),
+                        model_name: modelSelect.value,
+                        filter_classes: selectedFilterClasses,
+                        exclude_classes: excludeList,
+                        imgsz: parseInt(resSelect.value),
+                        augment: ttaCheck.checked,
+                        paused: isPaused
+                    })
+                });
+            } catch (err) {
+                console.error('Failed to update settings:', err);
+            }
+        }
+
+        // Poll Telemetry Stats every 500ms
+        setInterval(async () => {
+            if (isPaused) return;
+            try {
+                const res = await fetch('/api/stats');
+                const stats = await res.json();
+                
+                fpsDisplay.innerHTML = `<i class="fa-solid fa-gauge-high"></i> FPS: ${stats.fps}`;
+                detCount.textContent = `${stats.count} Object${stats.count !== 1 ? 's' : ''}`;
+
+                if (stats.detections.length === 0) {
+                    detectionsList.innerHTML = '<div class="empty-state">No objects detected in frame</div>';
+                } else {
+                    detectionsList.innerHTML = stats.detections.map(d => `
+                        <div class="detection-item">
+                            <span class="det-name"><i class="fa-solid fa-tag"></i> ${d.class_name}</span>
+                            <span class="det-conf">${(d.confidence * 100).toFixed(1)}%</span>
+                        </div>
+                    `).join('');
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }, 500);
+    </script>
+</body>
+</html>

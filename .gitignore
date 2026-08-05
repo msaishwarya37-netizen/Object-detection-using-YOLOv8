@@ -1,0 +1,15 @@
+# YOLO model weights
+*.pt
+weights/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Virtual environments
+venv/
+.venv/
+
+# Output folders
+runs/
+captures/
